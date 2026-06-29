@@ -35,14 +35,17 @@
 
 #import "VLCScrollingClipView.h"
 
-#ifdef __x86_64__
-#define PLATFORM "Intel 64bit"
-
 const char * get_revision(void)
 {
     extern const char psz_vlc_changeset[];
     return psz_vlc_changeset;
 }
+
+#ifdef __x86_64__
+#define PLATFORM "Intel 64bit"
+#else
+#define PLATFORM "Apple Silicon"
+#endif
 
 @interface VLCAboutWindowController ()
 {
