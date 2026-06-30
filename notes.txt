@@ -1,0 +1,110 @@
+VLC Apple Silicon (arm64) Build Notes
+======================================
+
+Branch: 3.0.23-ltn
+Platform: macOS (Apple Silicon / arm64)
+Blu-ray support: DISABLED
+
+=== CHANGES MADE ===
+
+1. extras/package/macosx/build.sh
+   - Added arm64 minimum deployment target override: when building for arm64,
+     MINIMAL_OSX_VERSION is set to "11.0" (Apple Silicon requires macOS 11.0+;
+     the script default of "10.7" is x86_64-only and will cause linker errors
+     on arm64).
+   - Changed default CONTRIBFLAGS from empty to "--disable-disc" so that
+     libbluray and related disc contribs are not fetched or built.
+   - Fixed HOST_TRIPLET construction to normalise "arm64" → "aarch64" via
+     get_buildsystem_arch(), matching what the CI does. Without this fix,
+     the contrib build system sets ARCH=arm64 instead of aarch64, which
+     fails the HAVE_FPU detection (aarch64 is in the FPU list, arm64 is not).
+     This caused the unnecessary "tremor" (fixed-point Vorbis) contrib to be
+     included and its git hash check to fail, breaking the build.
+
+2. extras/package/macosx/configure.sh
+   - Added "--disable-bluray" to the OPTIONS list so the VLC Blu-ray playback
+     module (libbluray) is excluded from the VLC configure step.
+   - Added "--disable-sparkle" to the OPTIONS list. Sparkle (auto-update
+     framework) is enabled by default on macOS in configure.ac and errors out
+     if Sparkle.framework is not present in contribs. Sparkle is only built
+     as a contrib for release packages (-i u), so it must be explicitly
+     disabled for development/non-release builds.
+
+=== PREREQUISITES ===
+
+- macOS 11.0 or later on Apple Silicon hardware
+- Xcode (full install, not just command line tools):
+    xcode-select -p   # should show /Applications/Xcode.app/Contents/Developer
+- Homebrew tools (must be on PATH):
+    brew install autoconf automake pkg-config meson cmake gettext
+    brew install nasm yasm
+- Python 3 (for some contrib build scripts):
+    brew install python3
+- Git
+
+=== BUILD STEPS ===
+
+1. Clone or check out this repository (already done):
+
+    cd /path/to/vlc
+
+2. Create a build directory and enter it (must be run from a sibling directory
+   of the VLC source, or a subdirectory within it):
+
+    mkdir build-arm64
+    cd build-arm64
+
+3. Run the macOS build script targeting arm64:
+
+    ../extras/package/macosx/build.sh -a arm64
+
+   The script will automatically:
+     a. Build required build tools (extras/tools)
+     b. Fetch and build third-party contrib libraries (excluding libbluray)
+     c. Run autoconf bootstrap on the VLC source
+     d. Configure VLC for arm64 with Blu-ray disabled
+     e. Compile VLC
+     f. Produce VLC.app in the build directory
+
+4. (Optional) To rebuild everything from scratch:
+
+    ../extras/package/macosx/build.sh -a arm64 -r
+
+5. (Optional) To build a distributable DMG package:
+
+    ../extras/package/macosx/build.sh -a arm64 -p
+
+=== FIRST-TIME BUILD TIME ===
+
+Actual time recorded on Apple Silicon (M-series), macOS 26.5, 29 Jun 2026:
+  Contribs (from source):  ~6 minutes   (15:38 - 15:44 NZST)
+  VLC compile + VLC.app:   ~94 minutes  (15:45 - 17:19 NZST)
+  Total successful build:  ~100 minutes
+
+Subsequent builds without -r reuse contribs and are much faster (~20-30 min).
+
+=== NOTES ===
+
+- The contrib bootstrap will try to download prebuilt contribs by default.
+  Prebuilt packages are only published for OS versions actively used in CI.
+  macOS 26.x (darwin25) has no prebuilt contribs on VideoLAN's servers, so
+  contribs MUST be built from source using the -c flag.
+
+- Required build command on macOS 26.x / darwin25:
+
+    ../extras/package/macosx/build.sh -a arm64 -c
+
+  Without -c, the build fails with:
+    curl: (22) The requested URL returned error: 404
+    make: *** [vlc-contrib-arm64-apple-darwin25-latest.tar.bz2] Error 22
+
+- The VLC_CONFIGURE_ARGS environment variable can be used to pass additional
+  flags to the VLC configure step without modifying configure.sh:
+
+    VLC_CONFIGURE_ARGS="--enable-debug" ../extras/package/macosx/build.sh -a arm64
+
+- Blu-ray support is disabled at two levels:
+    1. Contribs: --disable-disc prevents libbluray from being built
+    2. VLC configure: --disable-bluray excludes the Blu-ray playback module
+  Both changes are required; disabling only one would leave stale build
+  artefacts or cause configure errors.
