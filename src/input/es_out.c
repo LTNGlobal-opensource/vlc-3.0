@@ -2183,20 +2183,19 @@ static int EsOutSend( es_out_t *out, es_out_id_t *es, block_t *p_block )
         if( i_date != VLC_TICK_INVALID )
             es->i_pts_level = i_date + p_block->i_length;
 
-        /* Decode */
-        if( es->p_dec_stream )
-        {
-            block_t *p_dup = block_Duplicate( p_block );
-            if( p_dup )
-                input_DecoderDecode( es->p_dec_stream, p_dup,
-                                     input_priv(p_input)->b_out_pace_control );
-        }
-
         /* If i_date is still invalid (first/all non dated), expect to be in preroll */
 
         if( i_date == VLC_TICK_INVALID ||
             es->i_pts_level < p_sys->i_preroll_end )
             p_block->i_flags |= BLOCK_FLAG_PREROLL;
+    }
+
+    if( es->p_dec_stream )
+    {
+        block_t *p_dup = block_Duplicate( p_block );
+        if( p_dup )
+            input_DecoderDecode( es->p_dec_stream, p_dup,
+                                 input_priv(p_input)->b_out_pace_control );
     }
 
     if( !es->p_dec )
