@@ -17,6 +17,8 @@ OPTIONS="
         --enable-realrtsp
         --enable-libass
         --enable-macosx-avfoundation
+        --disable-bluray
+        --disable-sparkle
         --disable-skins2
         --disable-xcb
         --disable-caca

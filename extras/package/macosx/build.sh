@@ -133,8 +133,14 @@ fi
 
 ACTUAL_ARCH=`get_actual_arch $ARCH`
 BUILD_ARCH=`get_buildsystem_arch $BUILD_ARCH`
+
+# Apple Silicon requires macOS 11.0 as minimum deployment target
+if [ "$ACTUAL_ARCH" = "arm64" ]; then
+    MINIMAL_OSX_VERSION="11.0"
+fi
+
 BUILD_TRIPLET=$BUILD_ARCH-apple-darwin$OSX_KERNELVERSION
-HOST_TRIPLET=$ARCH-apple-darwin$OSX_KERNELVERSION
+HOST_TRIPLET=`get_buildsystem_arch $ARCH`-apple-darwin$OSX_KERNELVERSION
 
 info "Building VLC for macOS for architecture ${ACTUAL_ARCH} on a ${BUILD_ARCH} device"
 
@@ -247,7 +253,7 @@ export EXTRA_LDFLAGS="-Wl,-syslibroot,$SDKROOT -mmacosx-version-min=$MINIMAL_OSX
 # xcodebuild only allows to set a build-in sdk, not a custom one. Therefore use the default included SDK here
 export XCODE_FLAGS="MACOSX_DEPLOYMENT_TARGET=$MINIMAL_OSX_VERSION -sdk macosx WARNING_CFLAGS=-Werror=partial-availability"
 
-CONTRIBFLAGS=
+CONTRIBFLAGS="--disable-disc"
 if [ "$PACKAGETYPE" = "u" ]; then
     # release package should have sparkle, breakpad, growl
     CONTRIBFLAGS="$CONTRIBFLAGS --enable-sparkle --enable-breakpad --enable-growl"
